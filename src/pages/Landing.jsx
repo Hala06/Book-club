@@ -1,189 +1,124 @@
-// ═══════════════════════════════════════════════════════════
-// LANDING PAGE COMPONENT
-// ═══════════════════════════════════════════════════════════
-// Welcome screen with 3D animated books, About section, and
-// beautiful cozy design with animated snowflakes
+import { Link } from 'react-router-dom';
+import AppHeader from '../components/AppHeader';
+import BookCover from '../components/BookCover';
+import { useAuth } from '../context/useAuth';
+import { getBookById } from '../books';
+import { markColor } from '../lib/marks';
+import { buildSampleClub } from '../data/sampleClub';
 
-import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Canvas } from '@react-three/fiber';
-import { OrbitControls, useGLTF } from '@react-three/drei';
-import { motion as Motion } from 'framer-motion';
-import ThemeToggle from '../components/ThemeToggle';
+const alice = getBookById('alice-in-wonderland');
+const sample = buildSampleClub();
 
-// ───────────────────────────────────────────────────────────
-// Snowflake Animation Component
-// ───────────────────────────────────────────────────────────
-function Snowflakes() {
-  // Generate snowflakes once with useMemo to avoid re-rendering issues
-  const snowflakes = useMemo(() => 
-    Array.from({ length: 20 }, (_, i) => {
-      const randomLeft = Math.random() * 100;
-      const randomDelay = Math.random() * 5;
-      const randomDuration = 10 + Math.random() * 10;
-      const randomSize = 4 + Math.random() * 8;
-      
-      return {
-        id: i,
-        left: `${randomLeft}%`,
-        delay: randomDelay,
-        duration: randomDuration,
-        size: randomSize
-      };
-    })
-  , []);
+const steps = [
+  {
+    n: '1',
+    title: 'Pick the book',
+    body: 'Start a club with a public-domain classic, or paste in your own text.',
+  },
+  {
+    n: '2',
+    title: 'Invite your group',
+    body: 'Share a six-letter code or a link. Everyone reads the same text.',
+  },
+  {
+    n: '3',
+    title: 'Talk in the margins',
+    body: 'Highlight a line to start a thread. Friends see it, and reply, live.',
+  },
+];
 
+function SamplePreview() {
   return (
-    <div className="fixed inset-0 pointer-events-none z-5 overflow-hidden">
-      {snowflakes.map(flake => (
-        <Motion.div
-          key={flake.id}
-          className="absolute rounded-full bg-white/30 backdrop-blur-sm"
-          style={{
-            left: flake.left,
-            width: flake.size,
-            height: flake.size,
-            top: '-10px',
-          }}
-          animate={{
-            y: ['0vh', '110vh'],
-            x: [0, Math.sin(flake.id) * 50, 0],
-            opacity: [0, 1, 1, 0]
-          }}
-          transition={{
-            duration: flake.duration,
-            delay: flake.delay,
-            repeat: Infinity,
-            ease: 'linear'
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-// ───────────────────────────────────────────────────────────
-// 3D Book Model Component with Proper Lighting
-// ───────────────────────────────────────────────────────────
-// Displays books.glb with pastel-colored lighting
-function BookModel() {
-  const { scene } = useGLTF('/books.glb');
-  
-  return (
-    <primitive 
-      object={scene} 
-      scale={1.5} 
-      position={[0, -1, 0]}
-    />
-  );
-}
-
-// ───────────────────────────────────────────────────────────
-// Main Landing Page
-// ───────────────────────────────────────────────────────────
-export default function Landing() {
-  const navigate = useNavigate();
-
-  const goToSignIn = () => navigate('/signin');
-
-  return (
-    <div className="min-h-screen relative overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)] transition-colors duration-300">
-      
-      <div className="fixed top-6 right-6 z-50">
-        <ThemeToggle variant="icon" />
-      </div>
-
-      <Snowflakes />
-
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <Motion.div
-          className="absolute -top-1/4 -left-1/4 w-1/2 h-1/2 bg-[var(--accent-primary)]/15 rounded-full filter blur-[150px]"
-          animate={{ x: [0, 100, 0], y: [0, -80, 0] }}
-          transition={{ duration: 25, repeat: Infinity, ease: 'easeInOut' }}
-        />
-        <Motion.div
-          className="absolute -bottom-1/4 -right-1/4 w-1/2 h-1/2 bg-[var(--accent-secondary)]/15 rounded-full filter blur-[150px]"
-          animate={{ x: [0, -100, 0], y: [0, 80, 0] }}
-          transition={{ duration: 22, repeat: Infinity, ease: 'easeInOut' }}
-        />
-      </div>
-
-      <div className="relative z-10 flex items-center justify-center min-h-screen p-8">
-        <div className="grid lg:grid-cols-2 items-center gap-16 max-w-7xl w-full">
-          
-          {/* Left Column: Text Content */}
-          <div className="text-center lg:text-left">
-            <Motion.h1
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.1 }}
-              className="text-6xl md:text-8xl font-bold mb-6 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] bg-clip-text text-transparent"
-              style={{ fontFamily: 'var(--font-reading)', lineHeight: '1.1' }}
-            >
-              BookClub Live
-            </Motion.h1>
-
-            <Motion.p
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.25 }}
-              className="text-2xl md:text-3xl text-[var(--text-primary)] mb-4 font-semibold"
-              style={{ fontFamily: 'var(--font-reading)' }}
-            >
-              Read Together. Highlight Together. ✨
-            </Motion.p>
-
-            <Motion.p
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.4 }}
-              className="text-lg md:text-xl text-[var(--text-secondary)] max-w-xl mx-auto lg:mx-0 mb-12 leading-relaxed"
-            >
-              Share the joy of reading with friends in real time. See their highlights, comments, and where they are in the book—all in your cozy digital library.
-            </Motion.p>
-
-            <Motion.button
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.55 }}
-              whileHover={{ scale: 1.05, boxShadow: '0 25px 50px -12px rgba(201, 121, 67, 0.4)' }}
-              whileTap={{ scale: 0.98 }}
-              onClick={goToSignIn}
-              className="flex items-center gap-4 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-white px-10 py-5 rounded-2xl shadow-xl hover:shadow-2xl transition-all text-xl font-bold mx-auto lg:mx-0"
-              style={{ fontFamily: 'var(--font-reading)' }}
-            >
-              <span className="text-3xl">📚</span>
-              <span>Get Started</span>
-              <span className="text-2xl">→</span>
-            </Motion.button>
-          </div>
-
-          {/* Right Column: 3D Model */}
-          <Motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 1, delay: 0.7 }}
-            className="w-full h-[500px] lg:h-[600px]"
-          >
-            <Canvas className="rounded-2xl overflow-hidden" camera={{ position: [0, 0, 6], fov: 45 }}>
-              <ambientLight intensity={1.2} color="#FFFBF3" />
-              <hemisphereLight intensity={1} groundColor="#E8B17A" color="#FFFBF3" />
-              <directionalLight position={[3, 5, 4]} intensity={1.5} color="#FFF5E8" castShadow />
-              <directionalLight position={[-3, 3, 2]} intensity={0.8} color="#F0E5D8" />
-              <pointLight position={[2, 3, 3]} intensity={0.8} color="#FFE8D6" />
-              
-              <OrbitControls 
-                enableZoom={false} 
-                autoRotate 
-                autoRotateSpeed={0.5}
-                minPolarAngle={Math.PI / 2.5}
-                maxPolarAngle={Math.PI / 2.5}
-              />
-              <BookModel />
-            </Canvas>
-          </Motion.div>
+    <Link
+      to="/sample"
+      className="group card relative block p-6 shadow-card transition-transform hover:-translate-y-0.5 sm:p-8"
+      aria-label="Open the sample club: currently reading Alice's Adventures in Wonderland"
+    >
+      <span className="mb-4 inline-block rounded-full bg-accent-soft sm:absolute sm:top-4 sm:right-4 sm:mb-0 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-accent">
+        Sample club
+      </span>
+      <div className="flex gap-5 sm:gap-6">
+        <BookCover book={alice} className="w-24 shrink-0 sm:w-32" />
+        <div className="min-w-0 pt-1">
+          <p className="eyebrow">Currently reading</p>
+          <p className="mt-2 font-serif text-2xl leading-tight sm:text-[1.7rem]">{alice.title}</p>
+          <p className="mt-1 font-serif text-ink-soft italic">by {alice.author}</p>
+          <p className="mt-4 text-sm text-ink-soft">{sample.highlights.length} threads · {sample.comments.length} comments</p>
         </div>
       </div>
-    </div>
+      <div className="mt-6 rounded-xl bg-paper p-4">
+        <p className="font-serif text-[1.02rem] leading-snug">
+          “and what is the use of a book,” thought Alice “
+          <mark className="hl" style={{ background: markColor('sample-mira') }}>without pictures or conversations?</mark>”
+        </p>
+        <p className="mt-3 text-sm text-ink-soft">
+          <span className="font-medium text-ink">Mira</span> · Opening line and it is already a joke about the kind of book we are holding.
+        </p>
+      </div>
+      <p className="mt-5 text-sm font-medium text-accent group-hover:underline">Open the sample club →</p>
+    </Link>
+  );
+}
+
+export default function Landing() {
+  const { currentUser } = useAuth();
+  return (
+    <>
+      <AppHeader />
+      <main>
+        <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-12 pb-16 sm:px-6 sm:pt-20 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:pb-24">
+          <div>
+            <p className="eyebrow">A shared reading room</p>
+            <h1 className="mt-4 font-serif text-[2.6rem] leading-[1.04] tracking-tight text-balance sm:text-6xl">
+              Read the same book. Talk about it in the margins.
+            </h1>
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-soft">
+              Book Club gives a small group one book and one place to talk about it. Highlight a passage and the conversation
+              stays attached to it. Everyone in the club sees new highlights and replies the moment they’re posted.
+            </p>
+            <div className="mt-9 flex flex-wrap gap-3">
+              <Link to="/sample" className="btn-primary px-6 py-3 text-[0.95rem]">
+                Open the sample club
+              </Link>
+              {currentUser ? (
+                <Link to="/dashboard" className="btn-quiet px-6 py-3 text-[0.95rem]">
+                  Your clubs
+                </Link>
+              ) : (
+                <Link to="/signin?next=/dashboard" className="btn-quiet px-6 py-3 text-[0.95rem]">
+                  Start a club
+                </Link>
+              )}
+            </div>
+            <p className="mt-4 text-sm text-ink-faint">The sample club needs no account. Its members and comments are made up.</p>
+          </div>
+          <SamplePreview />
+        </section>
+
+        <section className="border-t border-rule bg-raised/60" aria-labelledby="how-h">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+            <h2 id="how-h" className="font-serif text-3xl">How it works</h2>
+            <ol className="mt-10 grid gap-10 sm:grid-cols-3 sm:gap-8">
+              {steps.map((s) => (
+                <li key={s.n}>
+                  <span className="font-serif text-4xl text-accent">{s.n}</span>
+                  <h3 className="mt-3 text-lg font-medium">{s.title}</h3>
+                  <p className="mt-2 leading-relaxed text-ink-soft">{s.body}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+      </main>
+      <footer className="border-t border-rule">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-8 text-sm text-ink-faint sm:px-6">
+          <p>Built with React and Firebase Realtime Database.</p>
+          <p>
+            Covers are public domain, via Wikimedia Commons: Charles Robinson (1907), Theodor von Holst (1831), and the
+            1894 George Allen edition.
+          </p>
+        </div>
+      </footer>
+    </>
   );
 }

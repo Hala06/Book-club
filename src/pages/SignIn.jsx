@@ -1,242 +1,169 @@
-// ═══════════════════════════════════════════════════════════
-// SIGN IN PAGE
-// ═══════════════════════════════════════════════════════════
-// Cute and cozy sign-in screen with snowflake animations
-
-import { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { 
-  signInWithGoogle,
-  signUpWithEmail,
-  signInWithEmail 
-} from '../firebase';
+import { useState } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { motion as Motion } from 'framer-motion';
-import ThemeToggle from '../components/ThemeToggle';
+import AppHeader from '../components/AppHeader';
+import { useAuth } from '../context/useAuth';
+import { signInWithEmail, signInWithGoogle, signUpWithEmail } from '../firebase';
 
-// ───────────────────────────────────────────────────────────
-// Snowflake Animation Component
-// ───────────────────────────────────────────────────────────
-function Snowflakes() {
-  const snowflakes = useMemo(() => 
-    Array.from({ length: 15 }, (_, i) => {
-      const randomLeft = Math.random() * 100;
-      const randomDelay = Math.random() * 5;
-      const randomDuration = 10 + Math.random() * 10;
-      const randomSize = 4 + Math.random() * 8;
-      
-      return {
-        id: i,
-        left: `${randomLeft}%`,
-        delay: randomDelay,
-        duration: randomDuration,
-        size: randomSize
-      };
-    })
-  , []);
+// Only allow in-app redirects after sign-in.
+function safeNext(raw) {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/dashboard';
+  return raw;
+}
 
+const MESSAGES = {
+  'auth/invalid-credential': 'That email and password don’t match an account.',
+  'auth/wrong-password': 'That email and password don’t match an account.',
+  'auth/user-not-found': 'No account uses that email. Create one below.',
+  'auth/email-already-in-use': 'An account already uses that email. Sign in instead.',
+  'auth/weak-password': 'Use at least 6 characters for your password.',
+  'auth/invalid-email': 'That email address doesn’t look right.',
+  'auth/popup-closed-by-user': 'The Google window was closed before signing in.',
+  'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups and try again.',
+  'auth/network-request-failed': 'Couldn’t reach the server. Check your connection.',
+  'auth/too-many-requests': 'Too many attempts. Wait a minute and try again.',
+};
+
+function GoogleMark() {
   return (
-    <div className="fixed inset-0 pointer-events-none z-5 overflow-hidden">
-      {snowflakes.map(flake => (
-        <Motion.div
-          key={flake.id}
-          className="absolute rounded-full bg-white/30 backdrop-blur-sm"
-          style={{
-            left: flake.left,
-            width: flake.size,
-            height: flake.size,
-            top: '-10px',
-          }}
-          animate={{
-            y: ['0vh', '110vh'],
-            x: [0, Math.sin(flake.id) * 50, 0],
-            opacity: [0, 1, 1, 0]
-          }}
-          transition={{
-            duration: flake.duration,
-            delay: flake.delay,
-            repeat: Infinity,
-            ease: 'linear'
-          }}
-        />
-      ))}
-    </div>
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </svg>
   );
 }
 
 export default function SignIn() {
+  const { currentUser } = useAuth();
   const navigate = useNavigate();
-  const [isLoading, setIsLoading] = useState(false);
-  const [isSignUp, setIsSignUp] = useState(false); // To toggle between Sign In and Sign Up
+  const [params] = useSearchParams();
+  const next = safeNext(params.get('next'));
+  const [mode, setMode] = useState('signin');
+  const [form, setForm] = useState({ name: '', email: '', password: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
+  if (currentUser && !busy) return <Navigate to={next} replace />;
 
-  // ─────────────────────────────────────────────────────────
-  // Handle Google Sign-In
-  // ─────────────────────────────────────────────────────────
-  const handleGoogleSignIn = async () => {
-    setIsLoading(true);
+  const fail = (err) => setError(MESSAGES[err?.code] || 'Something went wrong. Please try again.');
+
+  const google = async () => {
+    setBusy(true);
+    setError(null);
     try {
       await signInWithGoogle();
-      toast.success('Welcome! 📚');
-      navigate('/dashboard');
+      toast.success('Signed in');
+      navigate(next, { replace: true });
     } catch (err) {
-      console.error('Sign in error:', err);
-      toast.error(err.message || 'Sign-in failed. Please try again.');
+      fail(err);
     } finally {
-      setIsLoading(false);
+      setBusy(false);
     }
   };
 
-  // ─────────────────────────────────────────────────────────
-  // Handle Email/Password Sign In or Sign Up
-  // ─────────────────────────────────────────────────────────
-  const handleEmailAuth = async (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    setIsLoading(true);
+    setBusy(true);
+    setError(null);
     try {
-      if (isSignUp) {
-        await signUpWithEmail(email, password, displayName);
-        toast.success('Account created successfully! Welcome! 📚');
-      } else {
-        await signInWithEmail(email, password);
-        toast.success('Welcome back! 📚');
-      }
-      navigate('/dashboard');
+      if (mode === 'signup') await signUpWithEmail(form.email, form.password, form.name.trim());
+      else await signInWithEmail(form.email, form.password);
+      toast.success(mode === 'signup' ? 'Account created' : 'Signed in');
+      navigate(next, { replace: true });
     } catch (err) {
-      console.error(`${isSignUp ? 'Sign up' : 'Sign in'} error:`, err);
-      toast.error(err.message || `${isSignUp ? 'Sign up' : 'Sign in'} failed. Please try again.`);
+      fail(err);
     } finally {
-      setIsLoading(false);
+      setBusy(false);
     }
   };
+
+  const signup = mode === 'signup';
+  const invite = next.startsWith('/room/');
 
   return (
-    <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex items-center justify-center relative overflow-hidden transition-colors duration-300 p-4">
-      
-      <div className="fixed top-6 right-6 z-20">
-        <ThemeToggle variant="icon" />
-      </div>
+    <>
+      <AppHeader />
+      <main className="mx-auto flex max-w-md flex-col px-4 py-12 sm:py-20">
+        <h1 className="font-serif text-4xl tracking-tight">{signup ? 'Create your account' : 'Sign in'}</h1>
+        <p className="mt-3 text-ink-soft">
+          {invite
+            ? 'Sign in to open the club you were invited to.'
+            : signup
+              ? 'Start a club, invite friends, and read together.'
+              : 'Welcome back. Your clubs are waiting.'}
+        </p>
 
-      <div className="absolute inset-0 overflow-hidden z-0">
-        <Motion.div
-          className="absolute -top-1/4 -left-1/4 w-1/2 h-1/2 bg-[var(--accent-primary)]/15 rounded-full filter blur-[150px]"
-          animate={{ x: [0, 100, 0], y: [0, -80, 0] }}
-          transition={{ duration: 25, repeat: Infinity, ease: 'easeInOut' }}
-        />
-        <Motion.div
-          className="absolute -bottom-1/4 -right-1/4 w-1/2 h-1/2 bg-[var(--accent-secondary)]/15 rounded-full filter blur-[150px]"
-          animate={{ x: [0, -100, 0], y: [0, 80, 0] }}
-          transition={{ duration: 22, repeat: Infinity, ease: 'easeInOut' }}
-        />
-      </div>
+        <button type="button" onClick={google} disabled={busy} className="btn-quiet mt-8 w-full py-3 text-[0.95rem]">
+          <GoogleMark /> Continue with Google
+        </button>
 
-      <div className="relative z-10 grid lg:grid-cols-2 items-center max-w-6xl w-full bg-[var(--bg-card)]/80 backdrop-blur-2xl border-2 border-[var(--border-color)] rounded-3xl shadow-2xl overflow-hidden">
-        
-        {/* Left side - Image */}
-        <div className="hidden lg:flex items-center justify-center h-full p-8 bg-gradient-to-br from-[var(--accent-primary)]/10 to-[var(--accent-secondary)]/10">
-          <Motion.img 
-            src="/books.png" 
-            alt="Books illustration" 
-            className="w-full max-w-sm"
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.8, delay: 0.4 }}
-          />
+        <div className="my-6 flex items-center gap-3 text-xs text-ink-faint">
+          <span className="h-px flex-1 bg-rule" /> or with email <span className="h-px flex-1 bg-rule" />
         </div>
 
-        {/* Right side - Form */}
-        <Motion.div 
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.7, delay: 0.2 }}
-          className="p-12"
-        >
-          <div className="text-center mb-8">
-            <h1 
-              className="text-5xl font-bold mb-2 bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] bg-clip-text text-transparent"
-              style={{ fontFamily: 'var(--font-reading)' }}
-            >
-              {isSignUp ? 'Create Account' : 'Welcome Back'}
-            </h1>
-            
-            <p className="text-lg text-[var(--text-secondary)]">
-              {isSignUp ? 'Join the club!' : 'Sign in to access your library.'}
-            </p>
-          </div>
-
-          <form onSubmit={handleEmailAuth} className="space-y-6">
-            {isSignUp && (
+        <form onSubmit={submit} className="space-y-4" noValidate>
+          {signup && (
+            <label className="block text-sm font-medium">
+              Your name
               <input
-                type="text"
-                placeholder="Display Name"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
+                className="field mt-1.5"
+                autoComplete="name"
                 required
-                className="w-full px-5 py-4 border-2 border-[var(--border-color)] rounded-xl focus:border-[var(--accent-primary)] focus:outline-none bg-[var(--bg-secondary)] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 font-semibold transition-all"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                placeholder="How friends will see you"
               />
-            )}
+            </label>
+          )}
+          <label className="block text-sm font-medium">
+            Email
             <input
+              className="field mt-1.5"
               type="email"
-              placeholder="Email Address"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
               required
-              className="w-full px-5 py-4 border-2 border-[var(--border-color)] rounded-xl focus:border-[var(--accent-primary)] focus:outline-none bg-[var(--bg-secondary)] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 font-semibold transition-all"
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
             />
+          </label>
+          <label className="block text-sm font-medium">
+            Password
             <input
+              className="field mt-1.5"
               type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              autoComplete={signup ? 'new-password' : 'current-password'}
               required
               minLength={6}
-              className="w-full px-5 py-4 border-2 border-[var(--border-color)] rounded-xl focus:border-[var(--accent-primary)] focus:outline-none bg-[var(--bg-secondary)] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 font-semibold transition-all"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
             />
-
-            <Motion.button
-              type="submit"
-              disabled={isLoading}
-              whileHover={{ scale: 1.02, boxShadow: '0 10px 30px -10px rgba(201, 121, 67, 0.4)' }}
-              whileTap={{ scale: 0.99 }}
-              className="w-full bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-white px-8 py-4 rounded-xl shadow-lg hover:shadow-xl transition-all text-lg font-bold disabled:opacity-60"
-            >
-              {isLoading ? 'Processing...' : (isSignUp ? 'Sign Up' : 'Sign In')}
-            </Motion.button>
-          </form>
-
-          <div className="flex items-center my-6">
-            <hr className="flex-grow border-t border-[var(--border-color)]" />
-            <span className="mx-4 text-sm font-semibold text-[var(--text-secondary)]">OR</span>
-            <hr className="flex-grow border-t border-[var(--border-color)]" />
-          </div>
-
-          <Motion.button
-            onClick={handleGoogleSignIn}
-            disabled={isLoading}
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.99 }}
-            className="w-full flex items-center justify-center gap-3 bg-[var(--bg-secondary)] border-2 border-[var(--border-color)] text-[var(--text-primary)] px-8 py-4 rounded-xl shadow-md hover:shadow-lg transition-all text-lg font-bold disabled:opacity-60"
-          >
-            <svg className="w-6 h-6" role="img" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><title>Google</title><path d="M12.48 10.92v3.28h7.84c-.24 1.84-.85 3.18-1.73 4.1-1.02 1.02-2.62 1.9-4.63 1.9-3.87 0-7-3.13-7-7s3.13-7 7-7c2.25 0 3.67.87 4.55 1.7l2.47-2.47C18.68 2.05 16.14 1 12.48 1 7.03 1 3 5.03 3 9.5s4.03 8.5 9.48 8.5c2.9 0 5.2-1 6.85-2.65.85-.85 1.5-2.15 1.5-3.85 0-.7-.1-1.35-.25-1.95H12.48z"/></svg>
-            <span>Sign In with Google</span>
-          </Motion.button>
-
-          <div className="mt-8 text-center">
-            <p className="text-[var(--text-secondary)]">
-              {isSignUp ? 'Already have an account?' : "Don't have an account?"}
-              <button 
-                onClick={() => setIsSignUp(!isSignUp)} 
-                className="font-bold text-[var(--accent-primary)] hover:underline ml-2"
-              >
-                {isSignUp ? 'Sign In' : 'Sign Up'}
-              </button>
+          </label>
+          {error && (
+            <p className="rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+              {error}
             </p>
-          </div>
-        </Motion.div>
-      </div>
-    </div>
+          )}
+          <button
+            type="submit"
+            className="btn-primary w-full py-3 text-[0.95rem]"
+            disabled={busy || !form.email || !form.password || (signup && !form.name.trim())}
+          >
+            {busy ? 'One moment…' : signup ? 'Create account' : 'Sign in'}
+          </button>
+        </form>
+
+        <p className="mt-6 text-center text-sm text-ink-soft">
+          {signup ? 'Already have an account?' : 'New here?'}{' '}
+          <button type="button" className="btn-text" onClick={() => { setMode(signup ? 'signin' : 'signup'); setError(null); }}>
+            {signup ? 'Sign in' : 'Create an account'}
+          </button>
+        </p>
+        <p className="mt-10 text-center text-sm text-ink-faint">
+          Just looking? <Link to="/sample" className="btn-text">Browse the sample club</Link>
+        </p>
+      </main>
+    </>
   );
 }

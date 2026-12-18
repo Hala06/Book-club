@@ -4,7 +4,7 @@
 // Separated from ThemeProvider file to keep Fast Refresh happy.
 
 import { useContext } from 'react';
-import { ThemeContext } from './ThemeProvider';
+import { ThemeContext } from './contexts';
 
 export function useTheme() {
   const ctx = useContext(ThemeContext);

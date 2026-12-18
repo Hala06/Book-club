@@ -5,7 +5,7 @@
 // warnings about non-component exports.
 
 import { useContext } from 'react';
-import { AuthContext } from './AuthContext';
+import { AuthContext } from './contexts';
 
 export function useAuth() {
   const ctx = useContext(AuthContext);

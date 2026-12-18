@@ -9,7 +9,7 @@ export const books = [
     id: "alice-in-wonderland",
     title: "Alice's Adventures in Wonderland",
     author: "Lewis Carroll",
-    coverImage: "/books.png",
+    coverImage: "/covers/alice-in-wonderland.webp",
     // Full text divided into chapters for easy navigation
     chapters: [
       {
@@ -102,7 +102,7 @@ The Mouse did not notice this question, but hurriedly went on, "'—found it adv
     id: "pride-and-prejudice",
     title: "Pride and Prejudice",
     author: "Jane Austen",
-    coverImage: "/books.png",
+    coverImage: "/covers/pride-and-prejudice.webp",
     chapters: [
       {
         id: 1,
@@ -171,7 +171,7 @@ This was invitation enough.
     id: "frankenstein",
     title: "Frankenstein",
     author: "Mary Shelley",
-    coverImage: "/books.png",
+    coverImage: "/covers/frankenstein.webp",
     chapters: [
       {
         id: 1,

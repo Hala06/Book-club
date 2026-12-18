@@ -4,9 +4,9 @@
 // Stores the theme in localStorage and toggles Tailwind's
 // `dark` class on <html> so all pages can use `dark:*` styles.
 
-import { createContext, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { ThemeContext } from './contexts';
 
-export const ThemeContext = createContext(null);
 
 export function ThemeProvider({ children }) {
   const getInitialTheme = () => {

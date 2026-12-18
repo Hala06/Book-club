@@ -1,29 +1,17 @@
+import { FiMoon, FiSun } from 'react-icons/fi';
 import { useTheme } from '../context/useTheme';
-import { motion as Motion } from 'framer-motion';
 
-export default function ThemeToggle({ variant = 'pill' }) {
+export default function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
-
-  const base =
-    'inline-flex items-center justify-center gap-3 font-bold transition-all ' +
-    'border-2 border-[var(--border-color)] bg-gradient-to-r from-[var(--bg-card)] to-[var(--bg-secondary)] ' +
-    'text-[var(--text-primary)] shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 ' +
-    'hover:border-[var(--accent-primary)]';
-
-  const styles =
-    variant === 'icon'
-      ? base + ' rounded-full w-14 h-14 text-2xl'
-      : base + ' rounded-2xl px-6 py-3 text-base';
-
+  const dark = theme === 'dark';
   return (
-    <Motion.button 
-      onClick={toggleTheme} 
-      className={styles} 
-      title="Toggle theme"
-      whileHover={{ rotate: theme === 'dark' ? 180 : -180 }}
-      transition={{ type: 'spring', stiffness: 200 }}
+    <button
+      type="button"
+      onClick={toggleTheme}
+      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-soft hover:bg-sunk hover:text-ink"
+      aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
     >
-      {variant === 'icon' ? (theme === 'dark' ? '☀️' : '🌙') : theme === 'dark' ? '☀️ Light Mode' : '🌙 Dark Mode'}
-    </Motion.button>
+      {dark ? <FiSun /> : <FiMoon />}
+    </button>
   );
 }

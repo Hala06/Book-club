@@ -1,92 +1,56 @@
-// ═══════════════════════════════════════════════════════════
-// MAIN APP COMPONENT
-// ═══════════════════════════════════════════════════════════
-// Root component with routing and authentication
-
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
 import { useAuth } from './context/useAuth';
 import { ThemeProvider } from './context/ThemeProvider';
 import Landing from './pages/Landing';
-import SignIn from './pages/SignIn';
-import Dashboard from './pages/Dashboard';
-import ReadingRoom from './pages/ReadingRoom';
-import './App.css';
+import { ClubSkeleton } from './components/States';
 
-// ───────────────────────────────────────────────────────────
-// Protected Route Component
-// ───────────────────────────────────────────────────────────
-// Redirects to landing page if user is not authenticated
+const SignIn = lazy(() => import('./pages/SignIn'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const SampleClubRoute = lazy(() => import('./pages/ClubRoutes').then((m) => ({ default: m.SampleClubRoute })));
+const LiveClubRoute = lazy(() => import('./pages/ClubRoutes').then((m) => ({ default: m.LiveClubRoute })));
+
+// Signed-out visitors are sent to sign in, then back to where they were going
+// (so invite links survive the sign-in step).
 function ProtectedRoute({ children }) {
-  const { currentUser } = useAuth();
-  return currentUser ? children : <Navigate to="/" />;
+  const { currentUser, loading } = useAuth();
+  const location = useLocation();
+  if (loading) return <ClubSkeleton />;
+  if (!currentUser) {
+    const next = encodeURIComponent(location.pathname + location.search + location.hash);
+    return <Navigate to={`/signin?next=${next}`} replace />;
+  }
+  return children;
 }
 
-// ───────────────────────────────────────────────────────────
-// Main App Component
-// ───────────────────────────────────────────────────────────
-function App() {
+export default function App() {
   return (
-    <Router>
+    <BrowserRouter>
       <ThemeProvider>
         <AuthProvider>
-        {/* Toast Notifications */}
-        <Toaster 
-          position="top-center"
-          toastOptions={{
-            duration: 3000,
-            className: '!bg-(--bg-card) !text-(--text-primary) !border !border-(--border-color) !rounded-2xl !shadow-lg',
-            success: {
-              iconTheme: {
-                primary: 'var(--accent-primary)',
-                secondary: 'var(--bg-card)',
-              },
-            },
-            error: {
-              iconTheme: {
-                primary: '#ef4444',
-                secondary: '#fff',
-              },
-            },
-          }}
-        />
-
-        {/* Application Routes */}
-        <Routes>
-          {/* Landing Page - Public */}
-          <Route path="/" element={<Landing />} />
-
-          {/* Sign-in Page - Public */}
-          <Route path="/signin" element={<SignIn />} />
-          
-          {/* Dashboard - Protected */}
-          <Route 
-            path="/dashboard" 
-            element={
-              <ProtectedRoute>
-                <Dashboard />
-              </ProtectedRoute>
-            } 
+          <Toaster
+            position="bottom-center"
+            toastOptions={{
+              duration: 3000,
+              style: { background: 'var(--ink)', color: 'var(--paper)', borderRadius: '999px', fontSize: '14px', padding: '8px 16px' },
+            }}
           />
-          
-          {/* Reading Room - Protected */}
-          <Route 
-            path="/room/:roomId" 
-            element={
-              <ProtectedRoute>
-                <ReadingRoom />
-              </ProtectedRoute>
-            } 
-          />
-
-          {/* Catch all - Redirect to Landing */}
-          <Route path="*" element={<Navigate to="/" />} />
-        </Routes>
+          <Suspense fallback={<ClubSkeleton />}>
+            <Routes>
+              <Route path="/" element={<Landing />} />
+              <Route path="/signin" element={<SignIn />} />
+              <Route path="/sample" element={<SampleClubRoute view="home" />} />
+              <Route path="/sample/read" element={<SampleClubRoute view="read" />} />
+              <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+              <Route path="/room/:roomId" element={<ProtectedRoute><LiveClubRoute view="home" /></ProtectedRoute>} />
+              <Route path="/room/:roomId/read" element={<ProtectedRoute><LiveClubRoute view="read" /></ProtectedRoute>} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </AuthProvider>
       </ThemeProvider>
-    </Router>
+    </BrowserRouter>
   );
 }
-
-export default App;
